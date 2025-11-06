@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Register - Academic Organizer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <div class="form-box">
+        <h1>Register</h1>
+        <input type="text" id="username" placeholder="Username" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <button class="btn" onclick="register()">Register</button>
+        <p style="margin-top:15px;">Already have an account? <a href="index.html" style="color:#4a90e2;">Login</a></p>
+    </div>
+</div>
+
+<script>
+function register() {
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    if(!username || !password) return alert("Enter both username and password");
+
+    fetch('/auth/register', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({username,password})
+    })
+    .then(res => res.json())
+    .then(data => {
+        if(data.error) alert(data.error);
+        else {
+            alert("Registered successfully! Login now.");
+            window.location.href = 'index.html';
+        }
+    })
+    .catch(err => alert("Server error: "+err));
+}
+</script>
+</body>
+</html>

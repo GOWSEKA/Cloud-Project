@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Summarize Notes</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="form-box">
+      <h1>Summarize Notes</h1>
+
+      <label>Upload a file (PDF/DOCX/TXT):</label>
+      <input type="file" id="noteFile">
+
+      <label>Or paste long text to summarize:</label>
+      <textarea id="noteText" placeholder="Paste article, notes, etc..."></textarea>
+
+      <label>Or ask for a summary on a topic:</label>
+      <input type="text" id="noteTopic" placeholder="e.g., Fog Computing, Photosynthesis">
+
+      <div class="button-group">
+        <button class="btn" onclick="summarize()">Summarize</button>
+        <button class="back-btn" onclick="backDashboard()">Back</button>
+      </div>
+
+      <h3>Summary:</h3>
+      <div id="summary" class="output-box"></div>
+    </div>
+  </div>
+
+  <script>
+    const username = localStorage.getItem('username');
+    if (!username) window.location.href = 'index.html';
+
+    async function summarize() {
+      const fileInput = document.getElementById('noteFile');
+      const textArea = document.getElementById('noteText');
+      const topicInput = document.getElementById('noteTopic');
+      const output = document.getElementById('summary');
+      output.textContent = 'Summarizing... Please wait.';
+
+      try {
+        if (fileInput.files.length > 0) {
+          const formData = new FormData();
+          formData.append('file', fileInput.files[0]);
+          const res = await fetch('/ai/summarize', { method: 'POST', body: formData });
+          const data = await res.json();
+          output.innerHTML = data.error 
+            ? `<p style="color:red;">❌ ${data.error}</p>`
+            : `<p>${data.summary}</p>`;
+        } 
+        else if (textArea.value.trim()) {
+          const res = await fetch('/ai/summarize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: textArea.value.trim() })
+          });
+          const data = await res.json();
+          output.innerHTML = data.error 
+            ? `<p style="color:red;">❌ ${data.error}</p>`
+            : `<p>${data.summary}</p>`;
+        } 
+        else if (topicInput.value.trim()) {
+          const res = await fetch('/ai/summarize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic: topicInput.value.trim() })
+          });
+          const data = await res.json();
+          output.innerHTML = data.error 
+            ? `<p style="color:red;">❌ ${data.error}</p>`
+            : `<p>${data.summary}</p>`;
+        } 
+        else {
+          output.textContent = 'Please provide a file, text, or topic.';
+        }
+      } catch (err) {
+        console.error('Error:', err);
+        output.innerHTML = `<p style="color:red;">❌ Network error: ${err.message}</p>`;
+      }
+    }
+
+    function backDashboard() {
+      window.location.href = 'dashboard.html';
+    }
+  </script>
+</body>
+</html>

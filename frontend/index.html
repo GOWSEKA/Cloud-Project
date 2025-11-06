@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Academic Organizer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <div class="form-box">
+        <h1>Welcome to Academic Organizer</h1>
+        <h2>Login</h2>
+        <input type="text" id="username" placeholder="Username" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <button class="btn" onclick="login()">Login</button>
+        <p style="margin-top:15px;">Don't have an account? <a href="register.html" style="color:#4a90e2;">Register</a></p>
+    </div>
+</div>
+
+<script>
+function login() {
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    if(!username || !password) return alert("Enter both username and password");
+
+    fetch('/auth/login', {
+        method: 'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({username,password})
+    })
+    .then(res => res.json())
+    .then(data => {
+        if(data.error) alert(data.error);
+        else {
+            localStorage.setItem('username', username);
+            window.location.href = 'dashboard.html';
+        }
+    })
+    .catch(err => alert("Server error: "+err));
+}
+</script>
+</body>
+</html>

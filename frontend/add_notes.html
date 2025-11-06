@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Add Notes - Academic Organizer</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body { font-family: Arial, sans-serif; background:#f0f2f5; }
+.container { display:flex; gap:30px; margin:30px; align-items:flex-start; flex-wrap:wrap; }
+.left-panel { flex:1; min-width:300px; background:#e6f0f8; padding:20px; border-radius:10px; }
+.right-panel { flex:2; min-width:350px; background:#fff; padding:20px; border-radius:10px; }
+.right-panel h3 { margin-bottom:15px; }
+.right-panel input[type="text"] { width:100%; padding:8px; margin-bottom:15px; border-radius:5px; border:1px solid #ccc; }
+
+/* Notes/folders list */
+.notes-list ul { list-style:none; padding-left:0; }
+.notes-list li { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.notes-list li a { flex:1; margin-right:10px; text-decoration:none; color:#3498db; }
+.notes-list li a:hover { text-decoration:underline; }
+.notes-list li button { 
+  background:#4a90e2; 
+  color:#fff; 
+  border:none; 
+  padding:4px 8px; 
+  margin-left:4px;
+  border-radius:4px; 
+  cursor:pointer; 
+  font-size:0.85em;
+}
+.notes-list li button:hover { background:#357ABD; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="left-panel">
+        <h2>Add New</h2>
+        <label><input type="radio" name="addType" value="file" checked> Upload File</label>
+        <label><input type="radio" name="addType" value="folder"> Create Folder</label>
+        <hr>
+        <div id="fileForm">
+            <input type="text" id="folderName" placeholder="Folder (optional)">
+            <input type="file" id="noteFile"><br><br>
+            <button id="uploadBtn">Upload File</button>
+        </div>
+        <div id="folderForm" style="display:none;">
+            <input type="text" id="newFolder" placeholder="Folder Name"><br><br>
+            <button id="createFolderBtn">Create Folder</button>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <h3>Your Notes</h3>
+        <input type="text" id="searchBar" placeholder="Search by file/folder name">
+        <div class="notes-list">
+            <ul id="notesList"><li>Loading...</li></ul>
+        </div>
+    </div>
+</div>
+
+<script>
+const username = localStorage.getItem('username');
+if(!username) window.location.href='index.html';
+
+// Toggle form
+document.querySelectorAll('input[name="addType"]').forEach(r=>{
+    r.addEventListener('change', ()=>{
+        if(r.value==='file'){
+            document.getElementById('fileForm').style.display='block';
+            document.getElementById('folderForm').style.display='none';
+        } else {
+            document.getElementById('fileForm').style.display='none';
+            document.getElementById('folderForm').style.display='block';
+        }
+    });
+});
+
+// Fetch notes
+async function fetchNotes(){ 
+    const res = await fetch(`/notes/${username}`); 
+    return await res.json(); 
+}
+
+// Render notes and folders
+async function renderNotes(filter=''){
+    const notes = await fetchNotes();
+    const ul = document.getElementById('notesList');
+    ul.innerHTML='';
+    const filtered = notes.filter(n => 
+        (n.originalname && n.originalname.toLowerCase().includes(filter.toLowerCase())) ||
+        (n.folder && n.folder.toLowerCase().includes(filter.toLowerCase()))
+    );
+    if(filtered.length===0){ ul.innerHTML='<li>No notes found</li>'; return; }
+
+    filtered.forEach(n=>{
+        const li=document.createElement('li');
+        const icon = n.isFolder ? '📁' : '📄';
+
+        if(n.isFolder){
+            li.innerHTML = `
+                ${icon} ${n.folder}
+                <span>
+                    <button class="rename-folder" data-id="${n.id}" data-name="${n.folder}">Rename</button>
+                    <button class="delete-folder" data-folder="${n.folder}" data-id="${n.id}">Delete</button>
+                </span>
+            `;
+        } else {
+            li.innerHTML = `
+                ${icon} <a href="/uploads/${n.filename}" target="_blank">${n.originalname}</a>
+                <span>
+                    <button class="rename-note" data-id="${n.id}" data-name="${n.originalname}">Rename</button>
+                    <button class="delete-note" data-id="${n.id}">Delete</button>
+                </span>
+            `;
+        }
+        ul.appendChild(li);
+    });
+}
+
+// Upload file
+document.getElementById('uploadBtn').addEventListener('click', async ()=>{
+    const file = document.getElementById('noteFile').files[0];
+    const folder = document.getElementById('folderName').value.trim();
+    if(!file) return alert('Select a file');
+
+    const formData = new FormData();
+    formData.append('note', file);
+    formData.append('username', username);
+    formData.append('folder', folder);
+
+    const res = await fetch('/notes/upload',{method:'POST',body:formData});
+    const data = await res.json();
+    if(data.success){ 
+        alert('File uploaded');
+        document.getElementById('noteFile').value='';
+        renderNotes(); 
+    } else alert('Upload failed');
+});
+
+// Create folder
+document.getElementById('createFolderBtn').addEventListener('click', async ()=>{
+    const folder = document.getElementById('newFolder').value.trim();
+    if(!folder) return;
+    const res = await fetch('/notes/folder',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({username, folder})
+    });
+    const data = await res.json();
+    if(data.success){ 
+        alert('Folder created');
+        document.getElementById('newFolder').value='';
+        renderNotes(); 
+    } else alert(data.message || 'Folder creation failed');
+});
+
+// Delete & Rename handlers
+document.getElementById('notesList').addEventListener('click', async e=>{
+    // Delete note
+    if(e.target.classList.contains('delete-note')){
+        const id = e.target.closest('li').querySelector('.delete-note').dataset.id;
+        if(confirm('Delete this file?')){
+            const res = await fetch(`/notes/delete/${username}/${id}`,{method:'DELETE'});
+            const data = await res.json();
+            if(data.success) renderNotes();
+            else alert('Delete failed: ' + (data.error || 'Unknown error'));
+        }
+    }
+    
+    // Delete folder
+    if(e.target.classList.contains('delete-folder')){
+        const id = e.target.dataset.id;
+        if(confirm('Delete this folder?')){
+            const res = await fetch(`/notes/delete/${username}/${id}`,{method:'DELETE'});
+            const data = await res.json();
+            if(data.success) renderNotes();
+            else alert('Delete failed: ' + (data.error || 'Unknown error'));
+        }
+    }
+    
+    // Rename note
+    if(e.target.classList.contains('rename-note')){
+        const id = e.target.dataset.id;
+        const currentName = e.target.dataset.name;
+        const newName = prompt('Enter new file name:', currentName);
+        if(newName && newName.trim() !== currentName) {
+            const res = await fetch(`/notes/rename/${username}/${id}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ newName })
+            });
+            const data = await res.json();
+            if(data.success) {
+                renderNotes();
+            } else {
+                alert('Rename failed: ' + (data.error || 'Unknown error'));
+            }
+        }
+    }
+    
+    // Rename folder
+    if(e.target.classList.contains('rename-folder')){
+        const id = e.target.dataset.id;
+        const currentName = e.target.dataset.name;
+        const newName = prompt('Enter new folder name:', currentName);
+        if(newName && newName.trim() !== currentName) {
+            const res = await fetch(`/notes/rename/${username}/${id}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ newName })
+            });
+            const data = await res.json();
+            if(data.success) {
+                renderNotes();
+            } else {
+                alert('Rename failed: ' + (data.error || 'Unknown error'));
+            }
+        }
+    }
+});
+
+// Search
+document.getElementById('searchBar').addEventListener('input', e=>{
+    renderNotes(e.target.value);
+});
+
+// Initial render
+renderNotes();
+</script>
+</body>
+</html>

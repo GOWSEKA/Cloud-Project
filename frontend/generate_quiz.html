@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Generate Quiz</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="form-box">
+      <h1>Generate Quiz</h1>
+
+      <!-- File Upload -->
+      <label for="noteFile">Upload a file (PDF/DOCX/TXT):</label>
+      <input type="file" id="noteFile">
+
+      <!-- Text Input -->
+      <label for="noteText">Or paste your text here:</label>
+      <textarea id="noteText" placeholder="Enter text for quiz generation"></textarea>
+
+      <!-- Topic Input -->
+      <label for="topic">Or enter a topic (e.g., Cloud Computing):</label>
+      <input type="text" id="topic" placeholder="Topic for quiz generation">
+
+      <div class="button-group">
+        <button class="btn" onclick="generateQuiz()">Generate Quiz</button>
+        <button class="back-btn" onclick="backDashboard()">Back</button>
+      </div>
+
+      <h3>Quiz:</h3>
+      <div id="quizOutput" class="output-box"></div>
+    </div>
+  </div>
+
+  <script>
+    // Redirect if not logged in
+    const username = localStorage.getItem('username');
+    if (!username) window.location.href = 'index.html';
+
+    // Generate quiz with proper input handling
+    async function generateQuiz() {
+      const fileInput = document.getElementById('noteFile');
+      const textArea = document.getElementById('noteText');
+      const topicInput = document.getElementById('topic');
+      const quizDiv = document.getElementById('quizOutput');
+
+      // Clear previous output
+      quizDiv.innerHTML = '<p>Generating quiz... Please wait.</p>';
+
+      try {
+        if (fileInput.files.length > 0) {
+          const formData = new FormData();
+          formData.append('file', fileInput.files[0]);
+
+          const res = await fetch('/ai/quiz', {
+            method: 'POST',
+            body: formData
+          });
+
+          if (!res.ok) throw new Error(`Server error: ${res.status}`);
+          const data = await res.json();
+          renderQuiz(data, quizDiv);
+        } 
+        else if (textArea.value.trim() !== '') {
+          const res = await fetch('/ai/quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: textArea.value.trim() })
+          });
+
+          if (!res.ok) throw new Error(`Server error: ${res.status}`);
+          const data = await res.json();
+          renderQuiz(data, quizDiv);
+        } 
+        else if (topicInput.value.trim() !== '') {
+          const res = await fetch('/ai/quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic: topicInput.value.trim() })
+          });
+
+          if (!res.ok) throw new Error(`Server error: ${res.status}`);
+          const data = await res.json();
+          renderQuiz(data, quizDiv);
+        } 
+        else {
+          quizDiv.innerHTML = '<p style="color: orange;">Please provide a file, text, or topic.</p>';
+        }
+      } catch (err) {
+        console.error('Fetch error:', err);
+        quizDiv.innerHTML = `<p style="color: red;">❌ Failed to generate quiz: ${err.message}</p>`;
+      }
+    }
+
+    // Render quiz or error
+    function renderQuiz(data, container) {
+      if (data.error) {
+        container.innerHTML = `<p style="color: red;">❌ ${data.error}</p>`;
+        return;
+      }
+      if (!data.quiz || !Array.isArray(data.quiz) || data.quiz.length === 0) {
+        container.innerHTML = '<p>No quiz generated. Try a simpler topic.</p>';
+        return;
+      }
+
+      const html = data.quiz.map(q => `
+        <p><strong>${q.question}</strong></p>
+        <ul>${q.options.map(opt => `<li>${opt}</li>`).join('')}</ul>
+        <p><em>✅ Answer: ${q.answer}</em></p>
+        <hr>
+      `).join('');
+      container.innerHTML = html;
+    }
+
+    // Navigate back
+    function backDashboard() {
+      window.location.href = 'dashboard.html';
+    }
+  </script>
+</body>
+</html>
